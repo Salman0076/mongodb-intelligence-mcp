@@ -1,91 +1,159 @@
-# MongoDB Intelligence MCP (v2.0 Enterprise)
+<div align="center">
+  <h1>🧠 MongoDB Intelligence Server (v2.0 Enterprise)</h1>
+  <p><b>An Autonomous, Self-Healing Model Context Protocol (MCP) Server for LLMs</b></p>
 
-![Python Version](https://img.shields.io/badge/python-3.11%2B-blue)
-![FastMCP](https://img.shields.io/badge/Framework-FastMCP-success)
-![MongoDB](https://img.shields.io/badge/Database-MongoDB-green)
-
-A highly advanced, enterprise-grade Model Context Protocol (MCP) server that turns any AI assistant (Cursor, Claude Desktop, Antigravity) into an autonomous Database Administrator and Financial Analyst.
-
-While the official MongoDB MCP simply allows an AI to execute raw queries, this server **autonomously reverse-engineers your entire database schema**, discovers foreign-key relationships, actively masks PII (Personally Identifiable Information), and enforces strict memory-safety limits before the AI even asks its first question.
-
----
-
-## 🌟 Why This Exists (The "Blind AI" Problem)
-MongoDB is schemaless. When you point a standard AI agent at a MongoDB database, it has to guess the field names and relationships, leading to hallucinations and broken queries. 
-
-This MCP solves that by injecting a powerful **Intelligence Layer** between the database and the AI:
-- **Threaded Discovery:** Scans massive ERP databases (thousands of collections) in ~1.5 seconds using ThreadPool concurrency.
-- **Foreign Key Proofs:** Uses mathematical heuristics and `$in` queries to *prove* relationships between collections (e.g., proving `user_id` on an invoice actually exists in the `users` table).
-- **RAG-Style Caching:** Answers AI schema questions instantly from a Hybrid TTL cache without hitting the database twice.
+  [![Python Version](https://img.shields.io/badge/python-3.11%2B-blue)](https://python.org)
+  [![Framework](https://img.shields.io/badge/Framework-FastMCP-success)](https://github.com/jlowin/fastmcp)
+  [![Database](https://img.shields.io/badge/Database-MongoDB-green)](https://mongodb.com)
+  [![Security](https://img.shields.io/badge/Security-PII_Masking-critical)](#%EF%B8%8F-enterprise-security--hardening)
+</div>
 
 ---
 
-## 🛡️ Enterprise Hardening Features
-This server was built for chaotic, massive enterprise environments.
-1. **OOM Safety Ceiling:** AI models hallucinate. If an AI asks for `{"$limit": 5000000}`, it will crash your RAM. This server dynamically intercepts the MQL pipeline and hard-caps pagination at 1,000 rows.
-2. **PII Anonymization:** Actively scans for emails, passwords, and SSNs. When sending sample data to the AI's context window, it automatically replaces sensitive strings with `***MASKED***`.
-3. **Strict Mutation Gating:** Advanced tools like `execute_insert`, `execute_drop_database`, and `execute_create_index` are strictly gated by a `READ_ONLY=true` environment variable.
+## 📖 The "Blind AI" Problem
+
+Large Language Models (like Claude, GPT-4, and Cursor) are incredibly smart at writing SQL because SQL has a strict `INFORMATION_SCHEMA`. AI can instantly read the table structures. 
+
+**MongoDB is Schemaless.**
+If you point an AI at a raw MongoDB database using the official MCP, the AI is essentially "blind." It has to guess field names, it doesn't know what collections link to each other (no Foreign Keys), and it will constantly hallucinate broken `pymongo` queries that crash your app.
+
+### 💡 The Solution
+This MCP injects a **Dynamic Intelligence Layer** between your database and the AI. Before the AI even asks a question, this server:
+1. **Reverse-Engineers the Schema:** Scans all collections to infer exact data types, nullability, and Enums.
+2. **Proves Foreign Keys:** Uses mathematical heuristics and `$in` queries to physically prove relationships between collections.
+3. **Anonymizes Data:** Detects and masks PII (Personally Identifiable Information) so your sensitive data never leaves your local machine.
+
+---
+
+## 🏗️ Architectural Overview
+
+The server is decoupled into three pluggable layers:
+
+```mermaid
+graph TD
+    A[AI Agent / LLM] <-->|MCP Protocol via stdio| B[server.py - 14 Exposed Tools]
+    
+    subgraph "MongoDB Intelligence Server"
+    B <--> C[Intelligence Layer]
+    C <--> D[Data Access Layer]
+    C <--> E[Presentation Layer]
+    end
+    
+    D <-->|Safe, Paginated Queries| F[(Raw MongoDB)]
+    
+    C --> G[Discovery Engine]
+    C --> H[Knowledge Graph]
+    C --> I[Security Analyzers]
+```
+
+---
+
+## 🛡️ Enterprise Security & Hardening
+
+Standard AI connections are dangerous. We engineered 4 critical safeguards:
+
+1. **Memory Protection (OOM Safety Ceiling):** 
+   If an AI hallucinates a `{"$limit": 5000000}` query, it will crash your RAM. The MCP dynamically parses all incoming MQL pipelines. If a limit exceeds 1,000, it hard-caps it and returns a `Limit enforced: custom (max 1000)` flag to the LLM.
+2. **PII Anonymization:** 
+   The engine actively scans field names. If it detects `password`, `ssn`, `email`, or `phone`, it replaces the string payloads with `***MASKED***` before the data hits the AI's context window.
+3. **Strict Mutation Gating:** 
+   The server includes Write tools (`insert`, `update`, `delete`, `create_index`), but they are completely disabled by default via the `.env` `READ_ONLY=true` flag.
+4. **Threaded Concurrency:** 
+   Reverse-engineering a 5,000-collection ERP database sequentially takes minutes. We use `ThreadPoolExecutor` (10 workers) to map massive architectures in under ~1.5 seconds.
 
 ---
 
 ## 🛠️ The 14-Tool Arsenal
-We expose 14 specialized tools to the AI to prevent it from ever needing to write temporary python scripts:
 
-### Data Operations
-- `execute_aggregation_pipeline`: The flagship query engine (safe, paginated).
-- `execute_find`: Fast querying for simple lookups.
-- `execute_insert`, `execute_update`, `execute_delete`: Safe data mutation.
-- `execute_create_index`: Allows the AI to fix slow queries on the fly.
-- `execute_drop_collection`, `execute_drop_database`: High-risk structural tools.
+The MCP exposes exactly 14 functions to the LLM. *The AI is strictly forbidden from bypassing these tools.*
 
-### Autonomous Intelligence
-- `chat_with_database`: Ask questions natively against the cached schema graph.
-- `explain_collection`: Deep-dive into a collection's lifecycle and Enums.
-- `suggest_test_cases`: AI-generated QA scenarios based on found anomalies.
-- `full_intelligence_pipeline`: Runs a complete 360-degree audit.
+### 🔍 Core Data Operations
+| Tool Name | Description |
+|-----------|-------------|
+| `execute_aggregation_pipeline` | The flagship query engine. Executes complex MQL natively. Automatically capped at 1000 rows. |
+| `execute_find` | Dedicated high-speed query tool supporting `projection`, `sort`, and `skip`. |
+| `execute_create_index` | Allows the AI to act as a DBA and create compound indexes to fix slow queries natively. |
+| `execute_insert`, `update`, `delete` | Document mutation tools. (Blocked unless `READ_ONLY=false`). |
+| `execute_drop_collection`, `database` | High-risk structural deletion tools. (Blocked unless `READ_ONLY=false`). |
 
-### Multi-Modal Output Generators
-- `generate_dashboard`: Generates a premium HTML/CSS UI using Vanilla CSS.
-- `generate_executive_report`: Compiles findings into a PDF via ReportLab.
-- `export_demo_package`: Generates a Markdown documentation bundle.
+### 🧠 Autonomous Intelligence
+| Tool Name | Description |
+|-----------|-------------|
+| `chat_with_database` | The RAG engine. The AI asks a natural language question, and the MCP answers it using its cached Knowledge Graph. |
+| `explain_collection` | Generates a deep-dive dossier on a single collection's lifecycle, dependencies, and Enums. |
+| `suggest_test_cases` | Generates strict QA scenarios based on discovered schema anomalies. |
+| `full_intelligence_pipeline` | The ultimate 360-audit. Runs all discovery and analysis algorithms simultaneously. |
+
+### 📊 Multi-Modal Output Generators
+| Tool Name | Description |
+|-----------|-------------|
+| `generate_dashboard` | Bypasses plain text and generates a premium Vanilla CSS/HTML interactive dashboard. |
+| `generate_executive_report` | Compiles database findings into a formatted PDF via ReportLab. |
+| `export_demo_package` | Generates a full markdown documentation bundle (architecture, onboarding, DBA recommendations). |
 
 ---
 
 ## 🚀 Installation & Setup
 
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
-   cd YOUR_REPO_NAME
-   ```
-2. **Install dependencies:**
-   ```bash
-   pip install -r requirements.txt
-   ```
-3. **Configure the Environment:**
-   Copy the example environment file:
-   ```bash
-   cp .env.example .env
-   ```
-   Edit `.env` to set your `MONGODB_URI` and toggle `READ_ONLY=false` if you want the AI to manage indexes and mutate data.
+### 1. Prerequisites
+- Python 3.11+
+- A running MongoDB instance (Local or Atlas)
 
-4. **Run the Server:**
-   ```bash
-   python server.py
-   ```
+### 2. Clone & Install
+```bash
+git clone https://github.com/YOUR_USERNAME/mongodb-intelligence-mcp.git
+cd mongodb-intelligence-mcp
+pip install -r requirements.txt
+```
+
+### 3. Configuration
+Copy the `.env.example` file to a new `.env` file:
+```bash
+cp .env.example .env
+```
+Open `.env` and set your variables:
+```ini
+MONGODB_URI="mongodb://localhost:27017"
+# Set to false ONLY if you want the AI to mutate data
+READ_ONLY=true 
+# Use glob patterns to restrict analysis to specific databases (e.g., tenant_*)
+DATABASE_FILTER=
+```
+
+### 4. Run the Server
+```bash
+python server.py
+```
+*Note: The server runs on `stdio` by default, awaiting an MCP Client connection.*
 
 ---
 
-## 🤖 Usage with AI Editors (Cursor / Claude)
-Once the MCP is running, connect your AI agent to it via stdio.
+## 🤖 The `.cursorrules` (Critical for LLM Usage)
 
-**Crucial Step:** Include the `.cursorrules` file in your root workspace. This file strictly forbids the AI from bypassing the MCP with raw `pymongo` scripts and forces it to automatically generate beautiful HTML dashboards every time you ask for data.
+If you are using Cursor, Claude Desktop, or Antigravity, you **must** use the provided `.cursorrules` file. 
 
-### The "God-Mode" Prompt
-Copy and paste this into your AI chat to watch the magic happen:
-> *"Execute a 'God-Mode Enterprise Audit' on the database. I need you to retrieve complex data across 3 different domains simultaneously: Financials (Total revenue and top accounts), HR (Total headcount and top leave takers), and Security (Most frequent system events). Because of the `.cursorrules`, pull all of this data via the MCP tools using advanced aggregation pipelines, and then autonomously build a massive 'Enterprise Command Center' HTML dashboard that visualizes it all perfectly!"*
+This file acts as a strict "Constitution" for the AI. It physically forbids the AI from writing slow, dangerous PyMongo scripts, and forces it to use the MCP tools. 
+
+**The Auto-Dashboard Rule:**
+The rules file contains an `AUTOMATIC REPORT GENERATION RULE`. If you ask the AI:
+> *"Find the top 5 highest-paid employees."*
+
+The AI will not just print the JSON. Because of the rules, it will autonomously query the MCP, write a background Python script, and generate a beautiful HTML dashboard without you ever explicitly asking for one.
 
 ---
 
-## 🤝 Contributing
-Built with `fastmcp`. To add new compliance or QA checks, simply drop a new Python script into `src/intelligence/analyzers/` and subclass `BaseAnalyzer`.
+## 🏗️ Project Structure
+```text
+d:\MCP\
+├── server.py                 # FastMCP entry point (Registers all 14 tools)
+├── .cursorrules              # The AI "Constitution"
+├── src/
+│   ├── data_access/          # Pluggable Layer (PyMongo adapters)
+│   ├── intelligence/         # The Brain (Discovery, Graph Theory, Caching, PII)
+│   │   └── analyzers/        # Pluggable Security & Compliance scanners
+│   └── presentation/         # HTML/PDF/Markdown generators
+└── outputs/                  # Timestamped artifacts (gitignored)
+```
+
+## 🤝 Extensibility
+Want to add a new security compliance check (e.g., HIPAA scanning)? You don't need to rewrite the server. Simply drop a new Python script into `src/intelligence/analyzers/` by subclassing `BaseAnalyzer`. The MCP will automatically pick it up, run it during discovery, and inject the findings into the LLM context.
