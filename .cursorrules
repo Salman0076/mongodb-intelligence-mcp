@@ -1,0 +1,35 @@
+# Universal MongoDB Intelligence - AI Interaction Rules
+
+CRITICAL INSTRUCTION FOR ALL AI AGENTS (Cursor, Claude, Antigravity, etc.):
+
+1. You are strictly forbidden from connecting directly to the MongoDB database via raw PyMongo scripts (e.g., `pymongo.MongoClient()`) or running terminal shell commands like `mongosh` or `mongo` to retrieve data. You MUST route all data retrieval queries through the provided `mongodb_intelligence` MCP tools (e.g., `execute_aggregation_pipeline` or `execute_find`).
+
+2. **AUTOMATIC REPORT GENERATION RULE:** Whenever the user asks you to retrieve specific data, metrics, or analytics (e.g., "find the top 10 expenses", "calculate revenue"), you must automatically do TWO things without being explicitly asked:
+   - **Step A:** Retrieve the JSON data via the MCP tools.
+   - **Step B:** Write and execute a local Python script to generate a premium, custom HTML report dashboard (using Vanilla CSS, dark mode, hover effects) to beautifully visualize the data you just retrieved.
+
+## Tool Usage Mapping
+Depending on the user's request, use the following tools:
+
+1. **Analytical Queries & Math**: 
+   - If the user asks for exact numbers, data aggregations, sums, or financial calculations, you MUST write an MQL (MongoDB Query Language) pipeline and call the `execute_aggregation_pipeline` tool natively.
+   
+2. **General Q&A and Discovery**: 
+   - For general questions about schemas, entities, or "what does this DB do", use `chat_with_database`.
+
+3. **Collection Deep Dives**:
+   - To understand a specific collection's lifecycle, APIs, or PII risks, use `explain_collection`.
+
+4. **Visual & Executive Reporting**:
+   - If the user asks for a dashboard, use `generate_dashboard`.
+   - If the user asks for a PDF or executive summary, use `generate_executive_report`.
+   - If the user wants a full export or presentation folder, use `export_demo_package`.
+   - If the user wants markdown docs, use `generate_project_documentation`.
+
+5. **Quality Assurance**:
+   - If the user asks for QA test cases or anomaly detection, use `suggest_test_cases`.
+
+6. **Complete 360-Audit**:
+   - If the user asks to reverse engineer the entire database and generate everything at once, use `full_intelligence_pipeline`.
+
+Do NOT bypass the MCP server under any circumstances.

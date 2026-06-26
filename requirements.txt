@@ -1,0 +1,10 @@
+fastmcp>=2.0
+pymongo>=4.6
+pandas>=2.1
+plotly>=5.18
+jinja2>=3.1
+reportlab>=4.1
+python-dotenv>=1.0
+kaleido>=0.2.1
+pydantic>=2.5
+networkx>=3.2

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ profile.name }} - MongoDB Intelligence Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({startOnLoad:true, theme: 'dark'});</script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --text: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #3b82f6;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --critical: #ef4444;
+            --border: #334155;
+        }
+        body {
+            font-family: 'Inter', -apple-system, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 2rem;
+            line-height: 1.5;
+        }
+        h1, h2, h3 { font-weight: 600; margin-top: 0; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1.5rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .kpi-value { font-size: 2.5rem; font-weight: 700; color: var(--primary); }
+        .kpi-label { color: var(--text-muted); font-size: 0.875rem; text-transform: uppercase; letter-spacing: 0.05em; }
+        
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .badge.critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid var(--critical); }
+        .badge.warning { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid var(--warning); }
+        .badge.info { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid var(--primary); }
+        
+        .mermaid { background: white; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        th, td { text-align: left; padding: 0.75rem; border-bottom: 1px solid var(--border); }
+        th { color: var(--text-muted); font-size: 0.875rem; text-transform: uppercase; }
+        
+        @media print {
+            body { background: white; color: black; }
+            .card { border: 1px solid #ccc; box-shadow: none; break-inside: avoid; }
+            .mermaid { background: white; border: 1px solid #ccc; }
+        }
+    </style>
+</head>
+<body>
+
+    <header style="margin-bottom: 2rem;">
+        <h1>MongoDB Intelligence: {{ profile.name }}</h1>
+        <p style="color: var(--text-muted)">Analysis Mode: {{ profile.analysis_mode }} | Fingerprint: {{ profile.fingerprint[:8] }}</p>
+    </header>
+
+    <section class="grid">
+        <div class="card">
+            <div class="kpi-label">Health Score</div>
+            <div class="kpi-value" style="color: {{ 'var(--success)' if health.score >= 80 else 'var(--warning)' }}">{{ health.score }}/100</div>
+            <p>Grade: {{ health.grade }}</p>
+        </div>
+        <div class="card">
+            <div class="kpi-label">Collections Analyzed</div>
+            <div class="kpi-value">{{ profile.collections | length }}</div>
+            <p>Total Documents Sampled: {{ profile.collections | map(attribute='sampled_count') | sum }}</p>
+        </div>
+        <div class="card">
+            <div class="kpi-label">Application Type</div>
+            <div class="kpi-value" style="font-size: 1.5rem; margin-top: 0.5rem;">{{ profile.reverse_engineer.application_type.value }}</div>
+            <p>Confidence: {{ (profile.reverse_engineer.application_type.confidence.score * 100) | round }}%</p>
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 2rem;">
+        <h2>Architecture Summary</h2>
+        <p>{{ profile.reverse_engineer.architecture_explanation }}</p>
+        <p>{{ profile.reverse_engineer.onboarding_summary }}</p>
+    </section>
+
+    <section class="card" style="margin-bottom: 2rem;">
+        <h2>Entity Relationship Diagram</h2>
+        <div class="mermaid">
+{{ er_diagram }}
+        </div>
+    </section>
+
+    <section class="card" style="margin-bottom: 2rem;">
+        <h2>Key Insights & Anomalies</h2>
+        {% if insights %}
+            <div class="grid" style="grid-template-columns: 1fr;">
+            {% for insight in insights %}
+                <div style="border-left: 4px solid {{ 'var(--critical)' if insight.severity == 'critical' else 'var(--warning)' if insight.severity == 'warning' else 'var(--primary)' }}; padding-left: 1rem; margin-bottom: 1rem;">
+                    <span class="badge {{ insight.severity }}">{{ insight.severity }}</span>
+                    <h3 style="margin: 0.5rem 0;">{{ insight.title }}</h3>
+                    <p>{{ insight.explanation }}</p>
+                    <p><strong>Recommendation:</strong> {{ insight.recommendation }}</p>
+                    <p style="font-size: 0.875rem; color: var(--text-muted);">Confidence: {{ (insight.confidence * 100)|round }}% | Affected: {{ insight.affected_collections | join(', ') }}</p>
+                </div>
+            {% endfor %}
+            </div>
+        {% else %}
+            <p>No anomalies detected.</p>
+        {% endif %}
+    </section>
+
+    <section class="card">
+        <h2>Collections Overview</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Collection</th>
+                    <th>Inferred Entity</th>
+                    <th>Est. Documents</th>
+                    <th>Consistency</th>
+                    <th>Purpose</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for coll in collections %}
+                <tr>
+                    <td><strong>{{ coll.name }}</strong></td>
+                    <td>{{ coll.inferred_entity.value }}</td>
+                    <td>{{ "{:,}".format(coll.document_count) }}</td>
+                    <td>{{ (coll.consistency_score * 100) | round }}%</td>
+                    <td>{{ coll.inferred_purpose.value }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+
+</body>
+</html>
